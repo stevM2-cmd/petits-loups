@@ -72,7 +72,15 @@ label.lbl{display:block;font-weight:700;font-size:14px;margin:10px 0 6px}
 .seg button{flex:1;min-height:48px;border-radius:12px;background:#fff;border:2px solid var(--border);font-weight:900;color:var(--black);min-width:64px}
 .seg button[aria-pressed="true"]{background:var(--black);color:var(--yellow);border-color:var(--black)}
 .seg-lbl{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:10px}
-.onice{font-size:13px;color:var(--muted);margin:-4px 0 10px}
+.onice{font-size:13px;color:var(--muted);margin:8px 0 0}
+.clock{background:#fff;border:2px solid var(--black);border-radius:16px;padding:12px 14px;margin:12px 0}
+.clock.run{border-color:var(--red)}
+.cl-line{font-size:44px;font-weight:900;line-height:1;color:var(--red)}
+.cl-left{font-size:30px;font-weight:900;color:var(--black)}
+.clock .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
+.clock .bar span{display:block;height:100%;background:var(--yellow);transition:width .4s linear}
+.fix{font-size:12px;font-weight:800;color:var(--muted);margin:10px 0 0}
+.clock .seg{margin:6px 0 0}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .act{min-height:76px;border-radius:16px;font-weight:900;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;transition:transform .15s ease}
 .act:active{transform:scale(.97)}.act svg{width:26px;height:26px}
@@ -174,6 +182,8 @@ tbody tr:nth-child(even){background:#FAFAF8}
   <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></symbol>
   <symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
   <symbol id="i-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </defs></svg>
 
@@ -232,7 +242,7 @@ function load(){
   return s;
 }
 let S = load();
-let tab = 'matchs', period = 0, statScope = 'all', sortKey = 'pts', line = 0;
+let tab = 'matchs', period = 0, statScope = 'all', sortKey = 'pts';
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
 const P = id => S.players.find(p => p.id === id);
 const M = id => S.matches.find(m => m.id === id);
@@ -247,7 +257,20 @@ const dayShort = d => d==='2026-12-05' ? 'Sam' : d==='2026-12-06' ? 'Dim' : d;
 const startOf = m => new Date(`${m.date}T${m.time}:00`);
 const hm = t => t.replace(':','h');
 const lineName = n => n ? `Ligne ${n}` : 'Toutes';
-const linePlayers = n => S.players.filter(p => p.pos!=='G' && p.line===n);
+// Gardien du match : un joueur « G » (Augustin S. ou Côme) choisi par match ; l'autre joue sur une ligne.
+const goalieOf = m => m.goalie !== undefined ? m.goalie : ((S.players.find(p => p.pos==='G' && !m.absent.includes(p.id)) || {}).id || null);
+const linePlayers = (n, m) => S.players.filter(p => p.line===n && (!m || (p.id!==goalieOf(m) && !m.absent.includes(p.id))));
+// Rotation automatique des lignes : ancre (heure + ligne) puis +1 ligne toutes les S.shiftSec secondes.
+const shiftMs = () => (S.shiftSec || 60) * 1000;
+function clockInfo(m){
+  const c = m && m.clock; if (!c) return null;
+  const el = Math.max(0, (c.running ? Date.now() : c.pausedAt) - c.anchor), idx = Math.floor(el / shiftMs());
+  return {line: ((c.anchorLine - 1 + idx) % S.nLines) + 1, left: shiftMs() - el % shiftMs(), running: c.running};
+}
+const curLine = m => { const ci = clockInfo(m); return ci ? ci.line : (m && m.manualLine) || 0; };
+const fmt = ms => { const t = Math.ceil(ms/1000); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; };
+let wl = null;
+async function wake(on){ try { if (on && !wl && navigator.wakeLock){ wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); } if (!on && wl){ await wl.release(); wl = null; } } catch {} }
 
 /* ================= Score & stats ================= */
 function score(m){ let us=0, them=0; for (const e of m.events){ if (e.type==='goal') us++; if (e.type==='opp') them++; } return {us, them}; }
@@ -263,9 +286,9 @@ const EV = {
 function stats(scope){
   const ms = scope==='all' ? S.matches : S.matches.filter(m => m.id===scope);
   const r = {};
-  for (const p of S.players) r[p.id] = {p, mj:0, b:0, a:0, pts:0, pm:0, tir:0, pen:0, star:0, arr:0, bc:0};
+  for (const p of S.players) r[p.id] = {p, mj:0, mjJ:0, mjG:0, b:0, a:0, pts:0, pm:0, tir:0, pen:0, star:0, arr:0, bc:0};
   for (const m of ms){
-    if (m.status!=='todo' || m.events.length) for (const p of S.players) if (!m.absent.includes(p.id)) r[p.id].mj++;
+    if (m.status!=='todo' || m.events.length){ const g = goalieOf(m); for (const p of S.players) if (!m.absent.includes(p.id)){ r[p.id].mj++; if (p.id===g) r[p.id].mjG++; else r[p.id].mjJ++; } }
     for (const e of m.events){
       const x = r[e.player];
       if (e.type==='goal'){ if (x){x.b++;x.tir++;} (e.assists||[]).forEach(a => r[a] && r[a].a++); }
@@ -280,6 +303,8 @@ function stats(scope){
   Object.values(r).forEach(x => { x.pts = x.b + x.a; x.pct = (x.arr+x.bc) ? Math.round(100*x.arr/(x.arr+x.bc)) : null; });
   return Object.values(r);
 }
+const isSk = r => r.p.pos!=='G' || r.mjJ>0 || r.b || r.a;
+const isGk = r => r.mjG>0 || r.arr || r.bc;
 function lineStats(scope){
   const ms = scope==='all' ? S.matches : S.matches.filter(m => m.id===scope);
   const out = [];
@@ -355,12 +380,54 @@ function addMatch(){
 }
 
 /* ================= Vue Live ================= */
+function lineBox(m){
+  const ci = clockInfo(m), L = curLine(m), gid = goalieOf(m);
+  const lp = L ? linePlayers(L, m) : [];
+  const gks = S.players.filter(p => p.pos==='G' && !m.absent.includes(p.id));
+  const lbtn = n => `<button aria-pressed="${L===n}" data-line="${n}">L${n}</button>`;
+  return `${gks.length > 1 ? `<div class="seg-lbl">Dans les cages ce match</div><div class="seg" role="group" aria-label="Gardien du match">${gks.map(p => `<button aria-pressed="${gid===p.id}" data-gk="${p.id}">${esc(first(p))}${p.num!=null ? ' #'+p.num : ''}</button>`).join('')}</div>` : ''}
+  <div class="clock ${ci && ci.running ? 'run' : ''}" data-l="${L}" aria-live="polite">
+    <div class="row"><div class="grow"><div class="seg-lbl" style="margin:0">Ligne sur la glace${ci ? (ci.running ? ' · auto' : ' · en pause') : ''}</div><div class="cl-line" id="clLine">${L ? 'L'+L : '—'}</div></div>
+    ${ci ? `<div style="text-align:right"><div class="seg-lbl" style="margin:0">Changement dans</div><div class="cl-left num" id="clLeft">${fmt(ci.left)}</div></div>` : ''}</div>
+    ${ci ? `<div class="bar"><span id="clBar" style="width:${Math.round(100 - ci.left/shiftMs()*100)}%"></span></div>` : ''}
+    <div class="row" style="margin-top:10px;flex-wrap:wrap">${!ci
+      ? `<button class="btn btn-yellow grow" data-clk="start">${ico('i-play')}Lancer la rotation auto (L${m.manualLine||1} d'abord)</button>`
+      : ci.running ? `<button class="btn btn-ghost grow" data-clk="pause">${ico('i-pause')}Pause (arrêt de jeu)</button>`
+      : `<button class="btn btn-primary grow" data-clk="resume">${ico('i-play')}Reprendre</button><button class="btn btn-ghost" data-clk="reset">Arrêter l'auto</button>`}</div>
+    <div class="fix">${ci ? "Pas la bonne ligne ? Touche celle sur la glace : le chrono repart d'elle." : 'Ligne de départ / ligne sur la glace :'}</div>
+    <div class="seg" role="group" aria-label="Ligne sur la glace">${[...Array(S.nLines)].map((_,i) => lbtn(i+1)).join('')}</div>
+    <p class="onice">${L ? (lp.length ? 'Sur la glace : ' + lp.map(p => esc(first(p))).join(', ') : `Ligne ${L} vide — compose-la dans l'onglet Équipe.`) : 'Choisis la ligne de départ, puis lance la rotation au coup d\'envoi.'}</p>
+  </div>`;
+}
+function refreshLineBox(){ const box = document.getElementById('lineBox'), m = M(S.current); if (box && m) box.innerHTML = lineBox(m); }
+let lastLine = null;
+setInterval(() => {
+  if (tab !== 'live') return; const m = M(S.current), ci = clockInfo(m); if (!ci || !ci.running) return;
+  const box = document.querySelector('#lineBox .clock');
+  if (box && +box.dataset.l !== ci.line){ if (lastLine && lastLine.id===m.id && lastLine.line !== ci.line){ buzz([120,80,120]); toast(`Changement de ligne : L${ci.line} sur la glace`); } refreshLineBox(); }
+  lastLine = {id:m.id, line:ci.line};
+  const l = document.getElementById('clLeft'), bar = document.getElementById('clBar'), ln = document.getElementById('clLine');
+  if (l) l.textContent = fmt(ci.left); if (bar) bar.style.width = Math.round(100 - ci.left/shiftMs()*100) + '%'; if (ln) ln.textContent = 'L' + ci.line;
+}, 500);
+document.addEventListener('visibilitychange', () => { const m = M(S.current), ci = clockInfo(m); if (document.visibilityState==='visible' && ci && ci.running) wake(true); });
+document.getElementById('view').addEventListener('click', e => {
+  const b = e.target.closest('[data-line],[data-gk],[data-clk]'); if (!b || tab!=='live') return;
+  const m = M(S.current); if (!m) return; const now = Date.now();
+  if (b.dataset.gk){ m.goalie = b.dataset.gk; toast(`${first(P(m.goalie))} dans les cages`); }
+  if (b.dataset.line){ const n = +b.dataset.line;
+    if (m.clock){ m.clock.anchor = m.clock.running ? now : m.clock.pausedAt; m.clock.anchorLine = n; } else m.manualLine = n; }
+  const k = b.dataset.clk;
+  if (k==='start'){ m.clock = {anchor: now, anchorLine: m.manualLine || 1, running: true}; if (m.status==='todo') m.status = 'live'; wake(true); toast(`Rotation lancée : L${m.clock.anchorLine}, changement toutes les ${S.shiftSec||60} s`); }
+  if (k==='pause' && m.clock){ m.clock.running = false; m.clock.pausedAt = now; wake(false); }
+  if (k==='resume' && m.clock){ m.clock.anchor += now - m.clock.pausedAt; m.clock.running = true; wake(true); }
+  if (k==='reset'){ m.manualLine = curLine(m); delete m.clock; wake(false); }
+  buzz(15); save(); refreshLineBox(); lastLine = null;
+});
 function vLive(){
   const m = M(S.current) || nextMatch();
   if (m && !S.current) S.current = m.id;
   if (!m) return `<h2>Live</h2><div class="card empty">${ico('i-puck')}<p>Choisis un match dans l'onglet Matchs.</p><button class="btn btn-primary" data-go="matchs">Voir les matchs</button></div>`;
   const s = score(m), evs = [...m.events].reverse();
-  const lp = line ? linePlayers(line).filter(p => !m.absent.includes(p.id)) : [];
   return `
   <div class="board" aria-label="Score">
     <div><div class="team">Toronto</div><div class="sc num">${s.us}</div></div>
@@ -369,9 +436,7 @@ function vLive(){
     <div class="meta">${esc(dayShort(m.date))} ${hm(m.time)}–${hm(m.end)} · Patinoire ${esc(m.rink)}</div>
   </div>
   ${S.periods.length>1 ? `<div class="seg-lbl">Période</div><div class="seg" role="group" aria-label="Période">${S.periods.map((p,i) => `<button aria-pressed="${i===period}" data-per="${i}">${esc(p)}</button>`).join('')}</div>` : ''}
-  <div class="seg-lbl">Ligne sur la glace</div>
-  <div class="seg" role="group" aria-label="Ligne sur la glace">${[...Array(S.nLines)].map((_,i) => `<button aria-pressed="${line===i+1}" data-line="${i+1}">L${i+1}</button>`).join('')}<button aria-pressed="${line===0}" data-line="0">Toutes</button></div>
-  <p class="onice">${line ? (lp.length ? 'Sur la glace : '+lp.map(p => esc(first(p))).join(', ') : `Ligne ${line} vide — compose-la dans l'onglet Équipe.`) : 'Aucune ligne choisie : pas de +/- calculé.'}</p>
+  <div id="lineBox">${lineBox(m)}</div>
   <div class="actions">
     <button class="act goal" data-act="goal">${ico('i-goal')}BUT TORONTO</button>
     <button class="act shot" data-act="shot">${ico('i-shot')}Tir</button>
@@ -390,7 +455,7 @@ function vLive(){
       <button class="icon-btn" aria-label="Supprimer ${d.label}" data-del="${e.id}">${ico('i-trash')}</button></div>`;
   }).join('') : `<p class="empty">Aucune action pour l'instant.</p>`}</div>
   <h3>Présents à ce match</h3>
-  <div class="card">${S.players.map(p => `<label class="chk"><input type="checkbox" data-pres="${p.id}" ${m.absent.includes(p.id)?'':'checked'}><span class="grow">${p.num!=null?`<strong class="num">#${p.num}</strong> `:''}${esc(p.name)} ${p.pos==='G'?'<span class="pill todo">G</span>':p.line?`<span class="pill todo">L${p.line}</span>`:''}</span></label>`).join('')}</div>
+  <div class="card">${S.players.map(p => `<label class="chk"><input type="checkbox" data-pres="${p.id}" ${m.absent.includes(p.id)?'':'checked'}><span class="grow">${p.num!=null?`<strong class="num">#${p.num}</strong> `:''}${esc(p.name)} ${p.pos==='G'?'<span class="pill todo">G/J</span> ':''}${p.line?`<span class="pill todo">L${p.line}</span>`:''}</span></label>`).join('')}</div>
   <div class="row" style="margin-top:12px;flex-wrap:wrap">
     <button class="btn btn-ghost grow" data-share>${ico('i-share')}Partager le score</button>
   </div>
@@ -401,14 +466,13 @@ bind.live = () => {
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   if (!m) return;
   v.querySelectorAll('[data-per]').forEach(b => b.onclick = () => { period = +b.dataset.per; render(); });
-  v.querySelectorAll('[data-line]').forEach(b => b.onclick = () => { line = +b.dataset.line; buzz(15); render(); });
   v.querySelectorAll('[data-act]').forEach(b => b.onclick = () => startAction(b.dataset.act));
   v.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
     const i = m.events.findIndex(e => e.id===b.dataset.del); const [ev] = m.events.splice(i,1); save(); render();
     toast(`${EV[ev.type].label} supprimé`, () => { m.events.splice(i,0,ev); save(); render(); });
   });
   v.querySelectorAll('[data-pres]').forEach(c => c.onchange = () => { const id = c.dataset.pres; m.absent = c.checked ? m.absent.filter(x => x!==id) : [...m.absent, id]; save(); });
-  v.querySelector('[data-end]').onclick = () => { m.status = m.status==='done' ? 'live' : 'done'; if (m.status==='done'){ const n = nextMatch(); toast(`Match terminé ${score(m).us}-${score(m).them}`); } save(); buzz(60); render(); };
+  v.querySelector('[data-end]').onclick = () => { m.status = m.status==='done' ? 'live' : 'done'; if (m.status==='done' && m.clock && m.clock.running){ m.clock.running = false; m.clock.pausedAt = Date.now(); wake(false); } if (m.status==='done'){ const n = nextMatch(); toast(`Match terminé ${score(m).us}-${score(m).them}`); } save(); buzz(60); render(); };
   v.querySelector('[data-share]').onclick = () => share(summary(m));
 };
 
@@ -416,10 +480,11 @@ bind.live = () => {
 function startAction(type){
   const m = M(S.current);
   const present = S.players.filter(p => !m.absent.includes(p.id));
-  const skaters = present.filter(p => p.pos!=='G');
-  const goalies = present.filter(p => p.pos==='G');
-  const onIce = line ? skaters.filter(p => p.line===line) : [];
-  const ev = {id:uid(), type, per:period, t:Date.now(), player:null, assists:[], line: line||null, onIce: onIce.map(p => p.id)};
+  const L = curLine(m), gid = goalieOf(m);
+  const skaters = present.filter(p => p.id!==gid);
+  const goalies = gid ? [P(gid)] : present.filter(p => p.pos==='G');
+  const onIce = L ? skaters.filter(p => p.line===L) : [];
+  const ev = {id:uid(), type, per:period, t:Date.now(), player:null, assists:[], line: L||null, onIce: onIce.map(p => p.id)};
   const commit = () => {
     m.events.push(ev); if (m.status==='todo') m.status='live'; save(); closeSheet(); buzz(type==='goal'?[40,40,80]:30); render();
     toast(`${EV[type].label} enregistré`, () => { m.events = m.events.filter(e => e.id!==ev.id); save(); render(); });
@@ -432,7 +497,7 @@ function startAction(type){
     openSheet(`<div class="grab"></div>
       <div class="row"><h2 id="sheetTitle" class="grow" style="margin:0">${title}</h2><button class="icon-btn" aria-label="Fermer" data-close>${ico('i-x')}</button></div>
       ${opts.sub ? `<p class="muted" style="margin:4px 0 0">${opts.sub}</p>` : ''}
-      ${rest.length ? `<div class="sub-h">Ligne ${line} sur la glace</div>` : ''}
+      ${rest.length ? `<div class="sub-h">Ligne ${L} sur la glace</div>` : ''}
       <div class="pgrid">${main.map(p => btn(p, opts)).join('')}</div>
       ${opts.skip ? `<button class="btn btn-yellow btn-block" style="margin-top:12px" data-skip>${opts.skip}</button>` : ''}
       ${rest.length ? `<div class="sub-h">Autres joueurs</div><div class="pgrid">${rest.map(p => btn(p, opts, 'other')).join('')}</div>` : ''}`,
@@ -481,7 +546,7 @@ function vStats(){
   const T = teamTotals();
   let rows = stats(statScope); const sk = sortKey;
   rows.sort((x,y) => sk==='name' ? x.p.name.localeCompare(y.p.name) : sk==='num' ? (x.p.num??999)-(y.p.num??999) : (y[sk]-x[sk]) || (y.pts-x.pts) || (y.b-x.b) || x.p.name.localeCompare(y.p.name));
-  const sk1 = rows.filter(r => r.p.pos!=='G'), gk = rows.filter(r => r.p.pos==='G');
+  const sk1 = rows.filter(isSk), gk = rows.filter(isGk);
   const ls = lineStats(statScope);
   return `<h2>Statistiques</h2>
   <div class="kpis"><div class="kpi"><b class="num">${T.v}-${T.n}-${T.d}</b><span>V-N-D</span></div><div class="kpi"><b class="num">${T.bp}</b><span>Buts pour</span></div><div class="kpi"><b class="num">${T.bc}</b><span>Buts contre</span></div><div class="kpi"><b class="num">${T.mj}/${S.matches.length}</b><span>Joués</span></div></div>
@@ -490,12 +555,12 @@ function vStats(){
   <select id="scope"><option value="all">Tout le tournoi</option>${[...S.matches].sort((a,b)=>startOf(a)-startOf(b)).map(m => `<option value="${m.id}" ${statScope===m.id?'selected':''}>${dayShort(m.date)} ${hm(m.time)} – ${esc(m.opp)}${result(m)?' ('+score(m).us+'-'+score(m).them+')':''}</option>`).join('')}</select>
   <h3>Joueurs</h3>
   <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k,l]) => `<th class="${k==='name'?'l':''}" data-sort="${k}" ${sortKey===k?'aria-sort="descending"':''} scope="col">${l}</th>`).join('')}</tr></thead>
-  <tbody>${sk1.map(r => `<tr><td class="num">${r.p.num??''}</td><td class="l">${esc(r.p.name)}</td><td class="num">${r.mj}</td><td class="num"><strong>${r.b}</strong></td><td class="num">${r.a}</td><td class="num"><strong>${r.pts}</strong></td><td class="num">${sgn(r.pm)}</td><td class="num">${r.tir}</td><td class="num">${r.pen}</td><td class="num">${r.star}</td></tr>`).join('')}</tbody></table></div>
+  <tbody>${sk1.map(r => `<tr><td class="num">${r.p.num??''}</td><td class="l">${esc(r.p.name)}</td><td class="num">${r.mjJ}</td><td class="num"><strong>${r.b}</strong></td><td class="num">${r.a}</td><td class="num"><strong>${r.pts}</strong></td><td class="num">${sgn(r.pm)}</td><td class="num">${r.tir}</td><td class="num">${r.pen}</td><td class="num">${r.star}</td></tr>`).join('')}</tbody></table></div>
   <p class="help">MJ matchs joués · B buts · A passes · Pts = B + A · +/- buts pour/contre quand sa ligne est sur la glace. Touchez un en-tête pour trier.</p>
   <h3>Lignes</h3>
   <div class="tbl-wrap"><table><thead><tr><th class="l">Ligne</th><th>BP</th><th>BC</th><th>Diff</th></tr></thead><tbody>${ls.map(l => `<tr><td class="l"><strong>L${l.n}</strong> <span class="muted">${l.players.map(p => esc(first(p))).join(', ') || '—'}</span></td><td class="num">${l.bp}</td><td class="num">${l.bc}</td><td class="num"><strong>${sgn(l.bp-l.bc)}</strong></td></tr>`).join('')}</tbody></table></div>
   ${gk.length ? `<h3>Gardiens</h3><div class="tbl-wrap"><table><thead><tr><th>#</th><th class="l">Gardien</th><th>MJ</th><th>Arrêts</th><th>BC</th><th>% arr.</th></tr></thead><tbody>
-  ${gk.map(r => `<tr><td class="num">${r.p.num??''}</td><td class="l">${esc(r.p.name)}</td><td class="num">${r.mj}</td><td class="num"><strong>${r.arr}</strong></td><td class="num">${r.bc}</td><td class="num">${r.pct==null?'—':r.pct+' %'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${gk.map(r => `<tr><td class="num">${r.p.num??''}</td><td class="l">${esc(r.p.name)}</td><td class="num">${r.mjG}</td><td class="num"><strong>${r.arr}</strong></td><td class="num">${r.bc}</td><td class="num">${r.pct==null?'—':r.pct+' %'}</td></tr>`).join('')}</tbody></table></div>` : ''}
   <div class="row" style="margin-top:14px;flex-wrap:wrap">
     <button class="btn btn-ghost grow" data-sharestats>${ico('i-share')}Partager le bilan (texte)</button>
     <button class="btn btn-ghost grow" data-csv>Export CSV</button>
@@ -514,11 +579,14 @@ bind.stats = () => {
 function vEquipe(){
   return `<h2>Équipe & lignes</h2>
   <div class="card">
-    <p class="muted" style="margin-top:0">Touche le numéro de ligne de chaque joueur. Les gardiens n'ont pas de ligne.</p>
+    <p class="muted" style="margin-top:0">Touche le numéro de ligne de chaque joueur. Augustin S. et Côme (G/J) peuvent avoir une ligne : elle sert quand ils ne sont pas dans les cages. Le gardien se choisit dans l'écran Live de chaque match.</p>
     ${S.players.map(p => `<div class="prow"><span class="grow"><strong>${esc(first(p))}</strong> <span class="muted">${esc(p.name.split(' ').slice(1).join(' '))}${p.num!=null?' · #'+p.num:''}</span></span>
-      ${p.pos==='G' ? '<span class="pill todo">GARDIEN</span>' : `<div class="seg" role="group" aria-label="Ligne de ${esc(p.name)}">${[...Array(S.nLines)].map((_,i) => `<button aria-pressed="${p.line===i+1}" data-pl="${p.id}" data-ln="${i+1}">${i+1}</button>`).join('')}<button aria-pressed="${!p.line}" data-pl="${p.id}" data-ln="0" aria-label="Sans ligne">–</button></div>`}</div>`).join('')}
+      ${p.pos==='G' ? '<span class="pill todo">G/J</span>' : ''}${`<div class="seg" role="group" aria-label="Ligne de ${esc(p.name)}">${[...Array(S.nLines)].map((_,i) => `<button aria-pressed="${p.line===i+1}" data-pl="${p.id}" data-ln="${i+1}">${i+1}</button>`).join('')}<button aria-pressed="${!p.line}" data-pl="${p.id}" data-ln="0" aria-label="Sans ligne">–</button></div>`}</div>`).join('')}
     <label class="lbl" for="nLines">Nombre de lignes</label>
     <select id="nLines">${[2,3,4].map(n => `<option ${S.nLines===n?'selected':''}>${n}</option>`).join('')}</select>
+    <label class="lbl" for="shift">Durée d'une présence (secondes)</label>
+    <input id="shift" type="number" inputmode="numeric" min="20" max="300" step="5" value="${S.shiftSec||60}">
+    <p class="help">Rotation auto : L1 → L2 → L3 → L1… toutes les ${S.shiftSec||60} s, avec vibration à chaque changement.</p>
   </div>
   <h3>Joueurs & numéros</h3>
   <div class="card">
@@ -542,6 +610,7 @@ function vEquipe(){
 bind.equipe = () => {
   const v = document.getElementById('view');
   v.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { P(b.dataset.pl).line = +b.dataset.ln; save(); buzz(10); render(); });
+  v.querySelector('#shift').onchange = e => { const n = Math.min(300, Math.max(20, +e.target.value || 60)); S.shiftSec = n; save(); toast(`Changement toutes les ${n} s`); render(); };
   v.querySelector('#nLines').onchange = e => { S.nLines = +e.target.value; S.players.forEach(p => { if (p.line > S.nLines) p.line = 0; }); save(); render(); };
   v.querySelector('[data-saveteam]').onclick = () => {
     S.periods = v.querySelector('#pers').value.split(',').map(s => s.trim()).filter(Boolean); if (!S.periods.length) S.periods = ['Match'];
@@ -550,7 +619,7 @@ bind.equipe = () => {
       const mm = l.match(/^#?(\d+)[\s.,;-]+(.+)$/); const num = mm ? +mm[1] : null; let rest = mm ? mm[2] : l;
       const pos = /\s(G|gardien)$/i.test(rest) ? 'G' : 'J'; rest = rest.replace(/\s(G|gardien)$/i,'').trim();
       const prev = old.find(p => p.name.toLowerCase()===rest.toLowerCase()) || old.find(p => num!=null && p.num===num);
-      return {id: prev ? prev.id : uid(), num, name: rest, pos, line: pos==='G' ? 0 : (prev ? prev.line : 0)};
+      return {id: prev ? prev.id : uid(), num, name: rest, pos, line: prev ? prev.line : 0};
     });
     save(); buzz(); toast('Enregistré'); render();
   };
@@ -700,7 +769,7 @@ function picRun(rid, cx, cy, id){ return LOGO_RUN.replace('rIdLogo', rid).replac
 function buildDocXml(hasLogo){
   const T = teamTotals();
   const ms = [...S.matches].sort((a,b)=>startOf(a)-startOf(b));
-  const st = stats('all'), sk = st.filter(r => r.p.pos!=='G').sort((a,b)=>b.pts-a.pts||b.b-a.b||b.pm-a.pm||a.p.name.localeCompare(b.p.name)), gk = st.filter(r => r.p.pos==='G');
+  const st = stats('all'), sk = st.filter(isSk).sort((a,b)=>b.pts-a.pts||b.b-a.b||b.pm-a.pm||a.p.name.localeCompare(b.p.name)), gk = st.filter(isGk);
   const topB = [...sk].sort((a,b)=>b.b-a.b)[0], topA = [...sk].sort((a,b)=>b.a-a.a)[0], topP = sk[0];
   const now = new Date().toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'});
   let x = '';
@@ -715,9 +784,9 @@ function buildDocXml(hasLogo){
   x += h2('Résultats');
   x += table(['Jour','Heure','Pat.','Adversaire','Score','Rés.'], ms.map(m => { const s = score(m), r = result(m); return [dayLabel(m.date), `${hm(m.time)}–${hm(m.end)}`, m.rink, m.opp, r ? `${s.us} – ${s.them}` : 'non joué', r]; }), [1900,1700,800,2638,1500,1100]);
   x += h2('Statistiques individuelles');
-  x += table(['N°','Joueur','Ligne','MJ','B','A','Pts','+/-','Tirs','Pén','★'], sk.map(r => Object.assign([r.p.num??'', r.p.name, r.p.line?`L${r.p.line}`:'', r.mj, r.b, r.a, r.pts, sgn(r.pm), r.tir, r.pen, r.star].map(String),{bold:[6]})), [560,2900,700,620,620,620,700,700,700,700,818]);
+  x += table(['N°','Joueur','Ligne','MJ','B','A','Pts','+/-','Tirs','Pén','★'], sk.map(r => Object.assign([r.p.num??'', r.p.name, r.p.line?`L${r.p.line}`:'', r.mjJ, r.b, r.a, r.pts, sgn(r.pm), r.tir, r.pen, r.star].map(String),{bold:[6]})), [560,2900,700,620,620,620,700,700,700,700,818]);
   x += para(run('MJ matchs joués · B buts · A passes décisives · Pts = B + A · +/- buts marqués moins buts encaissés quand la ligne du joueur est sur la glace.',{color:GRY,size:8}));
-  if (gk.length){ x += h2('Gardiens'); x += table(['N°','Gardien','MJ','Arrêts','Buts encaissés','% arrêts'], gk.map(r => [r.p.num??'', r.p.name, r.mj, r.arr, r.bc, r.pct==null?'—':r.pct+' %'].map(String)), [700,3538,1000,1400,1700,1300]); }
+  if (gk.length){ x += h2('Gardiens'); x += table(['N°','Gardien','MJ','Arrêts','Buts encaissés','% arrêts'], gk.map(r => [r.p.num??'', r.p.name, r.mjG, r.arr, r.bc, r.pct==null?'—':r.pct+' %'].map(String)), [700,3538,1000,1400,1700,1300]); }
   const ls = lineStats('all');
   x += h2('Lignes');
   x += table(['Ligne','Joueurs','BP','BC','Diff'], ls.map(l => [`L${l.n}`, l.players.map(p => p.name).join(', ') || '—', l.bp, l.bc, sgn(l.bp-l.bc)].map(String)), [900,5938,900,900,1000]);
