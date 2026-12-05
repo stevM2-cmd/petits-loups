@@ -256,6 +256,7 @@ let tab = 'matchs', period = 0, statScope = 'all', sortKey = 'pts';
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} if (!VIEW && ADMIN){ sync.pending = true; clearTimeout(save.t); save.t = setTimeout(publish, 1500); badge(); } }
 async function publish(){
   if (VIEW || !ADMIN || !sync.pending) return;
+  if (!S.matches.some(m => m.events.length)) { sync.pending = false; badge(); return; } // jamais écraser les résultats en ligne avec un téléphone vide
   if (!navigator.onLine){ badge(); return; }
   try {
     const r = await fetch(`${SB}/rest/v1/rpc/ptl_publish`, {method:'POST', headers:{apikey:SBK, 'Content-Type':'application/json'}, body: JSON.stringify({p_id:TID, p_key:ADMIN, p_data:S})});
@@ -301,11 +302,25 @@ document.addEventListener('click', e => {
   if (b.dataset.mode==='viewer'){ try { localStorage.setItem('ptl_mode', 'viewer'); } catch {} location.reload(); return; }
   openSheet(`<div class="grab"></div><div class="row"><h2 id="sheetTitle" class="grow" style="margin:0">Code marqueur</h2><button class="icon-btn" aria-label="Fermer" data-close>${ico('i-x')}</button></div>
     <p class="muted">Ce téléphone devient le marqueur officiel : ses stats seront publiées en direct pour tous les parents.</p>
-    <label class="lbl" for="admCode">Code</label><input id="admCode" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="lbl" for="admCode">Code à 6 chiffres</label><input id="admCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" style="font-size:28px;letter-spacing:8px;text-align:center;font-weight:900">
     <p class="help" id="admErr" role="alert"></p>
     <button class="btn btn-primary btn-block" data-ok>Valider</button>`, sh => {
-    sh.querySelector('[data-ok]').onclick = () => { const c = sh.querySelector('#admCode').value.trim(); if (!c){ sh.querySelector('#admErr').textContent = 'Saisis le code.'; return; }
-      try { localStorage.setItem('ptl_admin', c); localStorage.setItem('ptl_mode', 'scorer'); } catch {} location.reload(); };
+    const inp = sh.querySelector('#admCode'), err = sh.querySelector('#admErr'), ok = sh.querySelector('[data-ok]');
+    setTimeout(() => inp.focus(), 50);
+    ok.onclick = async () => {
+      const c = inp.value.replace(/\D/g, '');
+      if (c.length !== 6){ err.textContent = 'Le code fait 6 chiffres.'; inp.focus(); return; }
+      if (!navigator.onLine){ err.textContent = 'Pas de réseau : réessaie dès que tu as la 5G.'; return; }
+      ok.disabled = true; ok.textContent = 'Vérification…';
+      try {
+        const r = await fetch(`${SB}/rest/v1/rpc/ptl_check`, {method:'POST', headers:{apikey:SBK, 'Content-Type':'application/json'}, body: JSON.stringify({p_id:TID, p_key:c})});
+        const valid = r.ok && (await r.json()) === true;
+        if (!valid){ err.textContent = 'Code incorrect. Vérifie les 6 chiffres.'; ok.disabled = false; ok.textContent = 'Valider'; inp.select(); return; }
+      } catch { err.textContent = 'Connexion impossible, réessaie.'; ok.disabled = false; ok.textContent = 'Valider'; return; }
+      try { localStorage.setItem('ptl_admin', c); localStorage.setItem('ptl_mode', 'scorer'); } catch {}
+      if (VIEW && !hasLocal){ try { localStorage.removeItem('ptl_mode'); localStorage.setItem('ptl_mode','scorer'); } catch {} }
+      location.reload();
+    };
   });
 });
 const P = id => S.players.find(p => p.id === id);
