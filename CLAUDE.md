@@ -23,4 +23,5 @@ pendant un tournoi de hockey U9, **sans réseau** à la patinoire.
 - Chrono de période, temps de glace par joueur, sync entre 2 téléphones (QR code / export JSON), photo d'équipe.
 
 ## Fonctions clés
+- Onglet Photos : IndexedDB `ptl-photos` (photo 1600 px + vignette 400 px), ★ = incluse dans le rapport Word (12 max).
 - 12 matchs Toronto préchargés (Bercy, 5-6 déc. 2026), lignes sur la glace (L1-L3) et +/-, export `.docx` généré en JS (zip « stored » maison, logo embarqué), CSV, JSON.
