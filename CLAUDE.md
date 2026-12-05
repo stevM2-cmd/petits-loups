@@ -25,4 +25,5 @@ pendant un tournoi de hockey U9, **sans réseau** à la patinoire.
 ## Fonctions clés
 - Onglet Photos : IndexedDB `ptl-photos` (photo 1600 px + vignette 400 px), ★ = incluse dans le rapport Word (12 max).
 - Gardien par match (`m.goalie`, joueurs `pos:G` = G/J) ; rotation auto des lignes (`m.clock` : ancre + ligne, `S.shiftSec`, recalage en touchant la ligne, Wake Lock, vibration).
+- Partage en direct : Supabase « Cometes de Meudon », table `ptl_tournament_state` (lecture publique) + RPC `ptl_publish` (code marqueur haché dans `ptl_tournament_keys`). Téléphone marqueur = code saisi ou `#admin=CODE` ; sans données locales = mode spectateur (actualisation 15 s).
 - 12 matchs Toronto préchargés (Bercy, 5-6 déc. 2026), lignes sur la glace (L1-L3) et +/-, export `.docx` généré en JS (zip « stored » maison, logo embarqué), CSV, JSON.
