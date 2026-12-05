@@ -181,7 +181,7 @@ tbody tr:nth-child(even){background:#FAFAF8}
 {
 /* ================= Données (100 % locales, hors-ligne) ================= */
 const KEY = 'ptitsloups_toronto_v3';
-const DATA_VERSION = 3; // incrémenter pour pousser des numéros/joueurs sans perdre les stats saisies
+const DATA_VERSION = 4; // incrémenter pour pousser des numéros/joueurs sans perdre les stats saisies
 const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULT = {
   v: DATA_VERSION,
@@ -191,19 +191,19 @@ const DEFAULT = {
   periods: ['Match'],
   nLines: 3,
   players: [
-    {id:'g1',num:null,name:'Augustin SCHAEFER SELLIER',pos:'G',line:0},
-    {id:'g2',num:null,name:'Côme GONNET',pos:'G',line:0},
-    {id:'p1',num:null,name:'Ange DE MISSOLZ',pos:'J',line:0},
+    {id:'g1',num:38,name:'Augustin SCHAEFER SELLIER',pos:'G',line:0},
+    {id:'g2',num:14,name:'Côme GONNET',pos:'G',line:0},
+    {id:'p1',num:16,name:'Ange DE MISSOLZ',pos:'J',line:0},
     {id:'p2',num:null,name:'Adam Nils VANDENBERGHE',pos:'J',line:0},
-    {id:'p3',num:null,name:'Ilyan BENTCHIKOU',pos:'J',line:0},
-    {id:'p4',num:null,name:'Hugo KAMYSZ',pos:'J',line:0},
-    {id:'p5',num:null,name:'Antoine ANDRIEUX',pos:'J',line:0},
-    {id:'p6',num:null,name:'Sandro BALLIN',pos:'J',line:0},
-    {id:'p7',num:null,name:'Léo BARBEY',pos:'J',line:0},
-    {id:'p8',num:null,name:'Morgane LE MEUR',pos:'J',line:0},
+    {id:'p3',num:55,name:'Ilyan BENTCHIKOU',pos:'J',line:0},
+    {id:'p4',num:13,name:'Hugo KAMYSZ',pos:'J',line:0},
+    {id:'p5',num:7,name:'Antoine ANDRIEUX',pos:'J',line:0},
+    {id:'p6',num:97,name:'Sandro BALLIN',pos:'J',line:0},
+    {id:'p7',num:85,name:'Léo BARBEY',pos:'J',line:0},
+    {id:'p8',num:23,name:'Morgane LE MEUR',pos:'J',line:0},
     {id:'p9',num:null,name:'Augustin BOUVET',pos:'J',line:0},
-    {id:'p10',num:null,name:'Raphaël BILAN CASTELLI',pos:'J',line:0},
-    {id:'p11',num:null,name:'Liam MOYER',pos:'J',line:0},
+    {id:'p10',num:97,name:'Raphaël BILAN CASTELLI',pos:'J',line:0},
+    {id:'p11',num:10,name:'Liam MOYER',pos:'J',line:0},
   ],
   matches: [
     ['s1','2026-12-05','14:49','15:04','B','Colorado'],
