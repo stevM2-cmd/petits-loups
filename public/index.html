@@ -337,6 +337,10 @@ const pname = id => { const p = P(id); return p ? (p.num!=null ? `#${p.num} ${p.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ico = (id, cls='') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const buzz = (ms=30) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+// Équipes NHL du tournoi = vrais clubs (liste des organisateurs). Affichage « NHL (club) ».
+const CLUBS = {'Pittsburgh':'Champigny','Florida':'Dammarie','Anaheim':'Valenciennes','Chicago':'Compiègne','Boston':'Rouen','Detroit':'Cergy','Montréal Dom.':'Caen','Montréal Ext.':'Amiens','San Jose':'Wasquehal','Buffalo':'Neuilly'};
+const oppName = m => CLUBS[m.opp] ? `${m.opp} (${CLUBS[m.opp]})` : m.opp;
+const TEAM = 'Toronto (Meudon)';
 const DAYS = {'2026-12-05':'Samedi 5 déc.','2026-12-06':'Dimanche 6 déc.'};
 const dayLabel = d => DAYS[d] || d;
 const dayShort = d => d==='2026-12-05' ? 'Sam' : d==='2026-12-06' ? 'Dim' : d;
@@ -433,7 +437,7 @@ function vMatchs(){
       const gapTxt = gap==null ? '' : `<div class="gap">pause ${gap>=60 ? Math.floor(gap/60)+'h'+String(gap%60).padStart(2,'0') : gap+' min'}</div>`;
       return gapTxt + `<button class="card match ${st==='next'?'is-next':''}" data-open="${m.id}">
         <span class="time num">${hm(m.time)}<small>${hm(m.end)}</small></span>
-        <span class="grow"><strong style="display:block;overflow-wrap:anywhere">Toronto vs ${esc(m.opp)}</strong><span class="rink">PAT. ${esc(m.rink)}</span><span class="pill ${st}">${lab}</span></span>
+        <span class="grow"><strong style="display:block;overflow-wrap:anywhere">${TEAM} vs ${esc(oppName(m))}</strong><span class="rink">PAT. ${esc(m.rink)}</span><span class="pill ${st}">${lab}</span></span>
         ${st==='done'||st==='live' ? `<span class="score num">${s.us}-${s.them}</span>` : ''}
       </button>`;
     }).join('');
@@ -516,9 +520,9 @@ function vLive(){
   const s = score(m), evs = [...m.events].reverse();
   if (VIEW) return `
   <div class="board" aria-label="Score">
-    <div><div class="team">Toronto</div><div class="sc num">${s.us}</div></div>
+    <div><div class="team">Toronto (Meudon)</div><div class="sc num">${s.us}</div></div>
     <div class="sep">–</div>
-    <div><div class="team">${esc(m.opp)}</div><div class="sc num">${s.them}</div></div>
+    <div><div class="team">${esc(oppName(m))}</div><div class="sc num">${s.them}</div></div>
     <div class="meta">${esc(dayShort(m.date))} ${hm(m.time)}–${hm(m.end)} · Patinoire ${esc(m.rink)} · ${m.status==='done' ? 'Terminé' : m.events.length ? 'En cours' : 'À venir'}</div>
   </div>
   <h3>Buts et actions</h3>
@@ -529,9 +533,9 @@ function vLive(){
   <button class="btn btn-ghost btn-block" data-go="matchs">Voir tous les matchs</button>`;
   return `
   <div class="board" aria-label="Score">
-    <div><div class="team">Toronto</div><div class="sc num">${s.us}</div></div>
+    <div><div class="team">Toronto (Meudon)</div><div class="sc num">${s.us}</div></div>
     <div class="sep">–</div>
-    <div><div class="team">${esc(m.opp)}</div><div class="sc num">${s.them}</div></div>
+    <div><div class="team">${esc(oppName(m))}</div><div class="sc num">${s.them}</div></div>
     <div class="meta">${esc(dayShort(m.date))} ${hm(m.time)}–${hm(m.end)} · Patinoire ${esc(m.rink)}</div>
   </div>
   ${S.periods.length>1 ? `<div class="seg-lbl">Période</div><div class="seg" role="group" aria-label="Période">${S.periods.map((p,i) => `<button aria-pressed="${i===period}" data-per="${i}">${esc(p)}</button>`).join('')}</div>` : ''}
@@ -651,7 +655,7 @@ function vStats(){
   <div class="kpis"><div class="kpi"><b class="num">${T.v}-${T.n}-${T.d}</b><span>V-N-D</span></div><div class="kpi"><b class="num">${T.bp}</b><span>Buts pour</span></div><div class="kpi"><b class="num">${T.bc}</b><span>Buts contre</span></div><div class="kpi"><b class="num">${T.mj}/${S.matches.length}</b><span>Joués</span></div></div>
   <button class="btn btn-primary btn-block" data-docx>${ico('i-doc')}Rapport Word du tournoi (.docx)</button>
   <label class="lbl" for="scope">Périmètre</label>
-  <select id="scope"><option value="all">Tout le tournoi</option>${[...S.matches].sort((a,b)=>startOf(a)-startOf(b)).map(m => `<option value="${m.id}" ${statScope===m.id?'selected':''}>${dayShort(m.date)} ${hm(m.time)} – ${esc(m.opp)}${result(m)?' ('+score(m).us+'-'+score(m).them+')':''}</option>`).join('')}</select>
+  <select id="scope"><option value="all">Tout le tournoi</option>${[...S.matches].sort((a,b)=>startOf(a)-startOf(b)).map(m => `<option value="${m.id}" ${statScope===m.id?'selected':''}>${dayShort(m.date)} ${hm(m.time)} – ${esc(oppName(m))}${result(m)?' ('+score(m).us+'-'+score(m).them+')':''}</option>`).join('')}</select>
   <h3>Joueurs</h3>
   <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k,l]) => `<th class="${k==='name'?'l':''}" data-sort="${k}" ${sortKey===k?'aria-sort="descending"':''} scope="col">${l}</th>`).join('')}</tr></thead>
   <tbody>${sk1.map(r => `<tr><td class="num">${r.p.num??''}</td><td class="l">${esc(r.p.name)}</td><td class="num">${r.mjJ}</td><td class="num"><strong>${r.b}</strong></td><td class="num">${r.a}</td><td class="num"><strong>${r.pts}</strong></td><td class="num">${sgn(r.pm)}</td><td class="num">${r.tir}</td><td class="num">${r.pen}</td><td class="num">${r.star}</td></tr>`).join('')}</tbody></table></div>
@@ -756,7 +760,7 @@ function vPhotos(){
     <label class="btn btn-dark grow" for="galIn">${ico('i-img')}Galerie<input id="galIn" type="file" accept="image/*" multiple style="display:none"></label>
   </div>
   <label class="lbl" for="phMatch">Associer les nouvelles photos à</label>
-  <select id="phMatch"><option value="">Tournoi (général)</option>${ms.map(m => `<option value="${m.id}" ${cur && cur.id===m.id ? 'selected' : ''}>${dayShort(m.date)} ${hm(m.time)} – ${esc(m.opp)}</option>`).join('')}</select>
+  <select id="phMatch"><option value="">Tournoi (général)</option>${ms.map(m => `<option value="${m.id}" ${cur && cur.id===m.id ? 'selected' : ''}>${dayShort(m.date)} ${hm(m.time)} – ${esc(oppName(m))}</option>`).join('')}</select>
   <div class="chips" id="phChips"></div>
   <div id="phGrid"><p class="empty">Chargement…</p></div>
   <p class="help">Touchez une photo pour l'agrandir, la partager ou la mettre dans le rapport Word (★, 12 max).</p>
@@ -770,7 +774,7 @@ async function fillPhotos(){
   const counts = {}; all.forEach(p => counts[p.matchId||''] = (counts[p.matchId||''] || 0) + 1);
   const chips = [['all', `Toutes (${all.length})`], ['fav', `★ Rapport (${all.filter(p => p.fav).length})`]];
   if (counts['']) chips.push(['', `Général (${counts['']})`]);
-  [...S.matches].sort((a,b)=>startOf(a)-startOf(b)).forEach(m => counts[m.id] && chips.push([m.id, `${m.opp} (${counts[m.id]})`]));
+  [...S.matches].sort((a,b)=>startOf(a)-startOf(b)).forEach(m => counts[m.id] && chips.push([m.id, `${oppName(m)} (${counts[m.id]})`]));
   document.getElementById('phChips').innerHTML = chips.map(([k,l]) => `<button aria-pressed="${photoFilter===k}" data-pf="${esc(k)}">${esc(l)}</button>`).join('');
   document.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { photoFilter = b.dataset.pf; fillPhotos(); });
   const list = all.filter(p => photoFilter==='all' ? true : photoFilter==='fav' ? p.fav : (p.matchId||'')===photoFilter);
@@ -800,7 +804,7 @@ async function addPhotos(files){
 function viewPhoto(p){
   if (!p) return; const u = URL.createObjectURL(p.blob); const m = p.matchId ? M(p.matchId) : null;
   openSheet(`<div class="grab"></div>
-    <div class="row"><h2 id="sheetTitle" class="grow" style="margin:0;font-size:18px">${m ? `Toronto vs ${esc(m.opp)}` : 'Tournoi'}</h2><button class="icon-btn" aria-label="Fermer" data-close>${ico('i-x')}</button></div>
+    <div class="row"><h2 id="sheetTitle" class="grow" style="margin:0;font-size:18px">${m ? `${TEAM} vs ${esc(oppName(m))}` : 'Tournoi'}</h2><button class="icon-btn" aria-label="Fermer" data-close>${ico('i-x')}</button></div>
     <p class="muted" style="margin:2px 0 10px">${new Date(p.t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})}</p>
     <div class="viewer"><img src="${u}" alt="Photo du tournoi"></div>
     <div class="row" style="margin-top:12px;flex-wrap:wrap">
@@ -839,12 +843,12 @@ function summary(m){
   const s = score(m);
   const goals = m.events.filter(e => e.type==='goal').map(e => `• ${pname(e.player)}${e.assists.length?' (passes '+e.assists.map(pname).join(', ')+')':''}`);
   const stars = m.events.filter(e => e.type==='star').map(e => pname(e.player));
-  return `🏒 Toronto ${s.us} – ${s.them} ${m.opp}\n${dayLabel(m.date)} ${hm(m.time)} · Pat. ${m.rink}\n${goals.length?'Buts :\n'+goals.join('\n'):'Pas de but'}${stars.length?'\n⭐ '+stars.join(', '):''}`;
+  return `🏒 ${TEAM} ${s.us} – ${s.them} ${oppName(m)}\n${dayLabel(m.date)} ${hm(m.time)} · Pat. ${m.rink}\n${goals.length?'Buts :\n'+goals.join('\n'):'Pas de but'}${stars.length?'\n⭐ '+stars.join(', '):''}`;
 }
 function bilan(){
   const T = teamTotals();
   const rows = stats('all').filter(r => r.pts||r.star).sort((a,b)=>b.pts-a.pts||b.b-a.b);
-  const res = [...S.matches].sort((a,b)=>startOf(a)-startOf(b)).filter(m => result(m)).map(m => { const s=score(m); return `• ${dayShort(m.date)} ${hm(m.time)} vs ${m.opp} : ${s.us}-${s.them}`; });
+  const res = [...S.matches].sort((a,b)=>startOf(a)-startOf(b)).filter(m => result(m)).map(m => { const s=score(m); return `• ${dayShort(m.date)} ${hm(m.time)} vs ${oppName(m)} : ${s.us}-${s.them}`; });
   return `${S.tournament} — Toronto (Comètes de Meudon)\nBilan : ${T.v}V ${T.n}N ${T.d}D · ${T.bp} buts pour, ${T.bc} contre\n\nRésultats :\n${res.join('\n')||'—'}\n\nPoints :\n${rows.map(r=>`• ${r.p.name} : ${r.b} B, ${r.a} A${r.star?', '+r.star+' ★':''}`).join('\n')||'—'}`;
 }
 
@@ -881,7 +885,7 @@ function buildDocXml(hasLogo){
   x += table(['Matchs joués','Victoires','Nuls','Défaites','Buts pour','Buts contre','Différence'], [[`${T.mj}/${ms.length}`,T.v,T.n,T.d,T.bp,T.bc,sgn(T.bp-T.bc)].map(String)], [1600,1300,1100,1300,1400,1500,1438]);
   if (topP && topP.pts) x += para([run('Meilleur pointeur : ',{b:true}), run(`${topP.p.name} (${topP.pts} pts)`), run('   ·   Meilleur buteur : ',{b:true}), run(topB && topB.b ? `${topB.p.name} (${topB.b})` : '—'), run('   ·   Meilleur passeur : ',{b:true}), run(topA && topA.a ? `${topA.p.name} (${topA.a})` : '—')],{before:60});
   x += h2('Résultats');
-  x += table(['Jour','Heure','Pat.','Adversaire','Score','Rés.'], ms.map(m => { const s = score(m), r = result(m); return [dayLabel(m.date), `${hm(m.time)}–${hm(m.end)}`, m.rink, m.opp, r ? `${s.us} – ${s.them}` : 'non joué', r]; }), [1900,1700,800,2638,1500,1100]);
+  x += table(['Jour','Heure','Pat.','Adversaire','Score','Rés.'], ms.map(m => { const s = score(m), r = result(m); return [dayLabel(m.date), `${hm(m.time)}–${hm(m.end)}`, m.rink, oppName(m), r ? `${s.us} – ${s.them}` : 'non joué', r]; }), [1900,1700,800,2638,1500,1100]);
   x += h2('Statistiques individuelles');
   x += table(['N°','Joueur','Ligne','MJ','B','A','Pts','+/-','Tirs','Pén','★'], sk.map(r => Object.assign([r.p.num??'', r.p.name, r.p.line?`L${r.p.line}`:'', r.mjJ, r.b, r.a, r.pts, sgn(r.pm), r.tir, r.pen, r.star].map(String),{bold:[6]})), [560,2900,700,620,620,620,700,700,700,700,818]);
   x += para(run('MJ matchs joués · B buts · A passes décisives · Pts = B + A · +/- buts marqués moins buts encaissés quand la ligne du joueur est sur la glace.',{color:GRY,size:8}));
@@ -892,7 +896,7 @@ function buildDocXml(hasLogo){
   x += h2('Détail des matchs');
   ms.filter(m => result(m)).forEach(m => {
     const s = score(m);
-    x += para([run(`${dayLabel(m.date)} ${hm(m.time)} · Pat. ${m.rink} — `,{color:GRY}), run(`Toronto ${s.us} – ${s.them} ${m.opp}`,{b:true,size:11})],{before:120,after:40});
+    x += para([run(`${dayLabel(m.date)} ${hm(m.time)} · Pat. ${m.rink} — `,{color:GRY}), run(`${TEAM} ${s.us} – ${s.them} ${oppName(m)}`,{b:true,size:11})],{before:120,after:40});
     const g = m.events.filter(e => e.type==='goal');
     g.forEach(e => { x += para(run(`•  But ${pname(e.player)}${e.assists.length ? ' — passes : '+e.assists.map(pname).join(', ') : ' — sans passe'}${e.line ? ' (L'+e.line+')' : ''}`,{size:10}),{after:20}); });
     if (!g.length) x += para(run('•  Pas de but de Toronto',{color:GRY}),{after:20});
@@ -904,7 +908,7 @@ function buildDocXml(hasLogo){
     x += h2('Photos du tournoi');
     PHOTOS.forEach((p,i) => { const cx = 5400000, cy = Math.round(cx * p.h / p.w); const m = p.matchId ? M(p.matchId) : null;
       x += para(picRun(`rIdP${i}`, cx, cy, 10+i),{align:'center',before:120,after:20});
-      x += para(run(m ? `Toronto vs ${m.opp} · ${dayLabel(m.date)} ${hm(m.time)}` : "Tournoi des P'tits Loups",{color:GRY,size:9}),{align:'center',after:120}); });
+      x += para(run(m ? `${TEAM} vs ${oppName(m)} · ${dayLabel(m.date)} ${hm(m.time)}` : "Tournoi des P'tits Loups",{color:GRY,size:9}),{align:'center',after:120}); });
   }
   x += para(run(`Généré le ${now} avec l’appli P’tits Loups · Allez Toronto, allez les Comètes !`,{color:GRY,size:8}),{before:300,align:'center'});
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${x}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1134" w:bottom="1000" w:left="1134" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
