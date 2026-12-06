@@ -201,7 +201,7 @@ const FORCED = ls('ptl_mode');
 const VIEW = FORCED==='viewer' ? true : FORCED==='scorer' ? false : !(ADMIN || hasLocal);
 const KEY = VIEW ? 'ptl_view_cache' : MAIN_KEY;
 let sync = {at: null, pending: false, err: null}, viewPick = null;
-const DATA_VERSION = 4; // incrémenter pour pousser des numéros/joueurs sans perdre les stats saisies
+const DATA_VERSION = 5; // incrémenter pour pousser des numéros/joueurs sans perdre les stats saisies
 const uid = () => Math.random().toString(36).slice(2, 9);
 const DEFAULT = {
   v: DATA_VERSION,
@@ -238,7 +238,12 @@ const DEFAULT = {
     ['d5','2026-12-06','16:13','16:28','B','Florida'],
     ['d6','2026-12-06','16:51','17:06','B','Anaheim'],
     ['d7','2026-12-06','17:59','18:14','A','Vegas'],
-  ].map(([id,date,time,end,rink,opp]) => ({id,date,time,end,rink,opp,events:[],absent:[],status:'todo'})),
+  ].map(([id,date,time,end,rink,opp]) => ({id,date,time,end,rink,opp,events:[],absent:[],status:'todo'}))
+   .map(m => { // scores saisis à distance (Steven absent dimanche matin) : fusionnés sans doublon par id
+     const G = (n, pl, type='goal') => ({id:`x-${m.id}-${n}`, type, per:0, t:0, player:pl, assists:[], line:null, onIce:[]});
+     if (m.id==='d1') Object.assign(m, {status:'done', events:[G(1,'p3'),G(2,'p3'),G(3,'p8'),G(4,null,'opp')]});
+     if (m.id==='d2') Object.assign(m, {status:'done', events:[G(1,'p6'),G(2,'p3'),G(3,'p6'),G(4,'p6'),G(5,null,'opp')]});
+     return m; }),
   current: null,
 };
 function load(){
@@ -246,7 +251,9 @@ function load(){
   if (!s) return structuredClone(DEFAULT);
   if ((s.v||0) < DATA_VERSION){ // fusion douce : on garde les stats, on met à jour numéros/noms/matchs
     for (const d of DEFAULT.players){ const p = s.players.find(x => x.id===d.id); if (p){ if (d.num!=null) p.num = d.num; p.name = d.name; p.pos = d.pos; } else s.players.push(structuredClone(d)); }
-    for (const d of DEFAULT.matches){ if (!s.matches.find(x => x.id===d.id)) s.matches.push(structuredClone(d)); }
+    for (const d of DEFAULT.matches){ const m = s.matches.find(x => x.id===d.id);
+      if (!m){ s.matches.push(structuredClone(d)); continue; }
+      const add = d.events.filter(e => !m.events.some(x => x.id===e.id)); if (add.length){ m.events.push(...structuredClone(add)); if (d.status==='done') m.status = 'done'; } }
     s.v = DATA_VERSION;
   }
   return s;
