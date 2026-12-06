@@ -338,7 +338,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const ico = (id, cls='') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 const buzz = (ms=30) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
 // Équipes NHL du tournoi = vrais clubs (liste des organisateurs). Affichage « NHL (club) ».
-const CLUBS = {'Pittsburgh':'Champigny','Florida':'Dammarie','Anaheim':'Valenciennes','Chicago':'Compiègne','Boston':'Rouen','Detroit':'Cergy','Montréal Dom.':'Caen','Montréal Ext.':'Amiens','San Jose':'Wasquehal','Buffalo':'Neuilly'};
+const CLUBS = {'Pittsburgh':'Champigny','Florida':'Dammarie','Anaheim':'Valenciennes','Chicago':'Compiègne','Boston':'Rouen','Detroit':'Cergy','Montréal Dom.':'Caen','Montréal Ext.':'Amiens','San Jose':'Wasquehal','Buffalo':'Neuilly','Colorado':'Français Volants 2','Vegas':'Français Volants 1'};
 const oppName = m => CLUBS[m.opp] ? `${m.opp} (${CLUBS[m.opp]})` : m.opp;
 const TEAM = 'Toronto (Meudon)';
 const DAYS = {'2026-12-05':'Samedi 5 déc.','2026-12-06':'Dimanche 6 déc.'};
